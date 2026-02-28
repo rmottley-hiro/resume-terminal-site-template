@@ -38,10 +38,33 @@ Navigation tips:
       markdown: true,
       content: resumeContent,
     },
-    'template.md': {
-      type: 'file',
-      markdown: true,
-      content: templateContent,
+    'clone_instructions': {
+      type: 'dir',
+      children: {
+        'template.md': {
+          type: 'file',
+          markdown: true,
+          content: templateContent,
+        },
+        'clone.md': {
+          type: 'file',
+          markdown: true,
+          content: `# Clone Instructions
+
+To clone the template, follow these steps:
+
+1. Open your terminal.
+2. Navigate to the directory where you want to clone the template.
+3. Run the following command:
+
+\`\`\`bash
+git clone <repository-url>
+\`\`\`
+
+Replace <repository-url> with the actual URL of the template repository. It will either be the original template directory or your forked version.
+`,
+        },
+      },
     },
   },
 }

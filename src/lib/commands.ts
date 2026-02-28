@@ -47,7 +47,14 @@ function cmdLs(state: TerminalState): CommandResult[] {
   const entries = Object.entries(node.children)
   if (entries.length === 0) return lines('(empty directory)')
 
-  return entries.map(([name, child]) => ({
+  // Sort directories first, then files, each group alphabetically
+  const sorted = entries.sort(([nameA, childA], [nameB, childB]) => {
+    if (childA.type === 'dir' && childB.type !== 'dir') return -1
+    if (childA.type !== 'dir' && childB.type === 'dir') return 1
+    return nameA.localeCompare(nameB)
+  })
+
+  return sorted.map(([name, child]) => ({
     kind: 'text' as const,
     text: child.type === 'dir' ? name + '/' : name,
     cls: child.type === 'dir' ? 'dir' : 'file',
