@@ -130,6 +130,36 @@ html, body {
 
 #cmd-input::placeholder { color: #484f58; }
 
+/* ── tab completions ──────────────────────────────────────── */
+#completions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  background: #0d1117;
+  border-top: 1px solid #30363d;
+}
+
+.completion-item {
+  padding: 4px 10px;
+  background: #21262d;
+  border-radius: 4px;
+  color: #79c0ff;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.completion-item:hover {
+  background: #30363d;
+  color: #58a6ff;
+}
+
+.completion-item.selected {
+  background: #58a6ff;
+  color: #0d1117;
+}
+
 /* ── markdown output ──────────────────────────────────────── */
 .markdown-output {
   margin: 8px 0;
@@ -224,6 +254,16 @@ html, body {
   #prompt-row {
     padding: 6px 10px 8px;
     flex-wrap: nowrap;
+  }
+
+  #completions-row {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .completion-item {
+    padding: 3px 8px;
+    font-size: 12px;
   }
 
   .markdown-output {

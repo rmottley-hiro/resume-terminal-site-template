@@ -9,6 +9,21 @@
 import { resolvePath } from './fileSystem'
 import type { CommandResult, TerminalState } from './types'
 
+/* ── available commands ───────────────────────────────────── */
+
+export const COMMANDS = [
+  'help',
+  'ls',
+  'cd',
+  'cat',
+  'display',
+  'echo',
+  'about',
+  'resume',
+  'pwd',
+  'clear',
+] as const
+
 /* ── helpers ──────────────────────────────────────────────── */
 
 function err(msg: string): CommandResult[] {
@@ -40,8 +55,13 @@ function cmdHelp(): CommandResult[] {
   )
 }
 
-function cmdLs(state: TerminalState): CommandResult[] {
-  const node = resolvePath(state.cwd)
+function cmdLs(args: string[], state: TerminalState): CommandResult[] {
+  const target = args[0]
+  if (target && !target.endsWith('/')) {
+    return err('ls: argument must be a directory')
+  }
+
+  const node = target ? resolvePath([...state.cwd, target.slice(0, -1)]) : resolvePath(state.cwd)
   if (!node || node.type !== 'dir') return err('ls: not a directory')
 
   const entries = Object.entries(node.children)
@@ -62,7 +82,7 @@ function cmdLs(state: TerminalState): CommandResult[] {
 }
 
 function cmdCd(args: string[], state: TerminalState): CommandResult[] {
-  const target = args[0]
+  let target = args[0]
   if (!target) return err('cd: missing operand')
 
   let newCwd: string[]
@@ -72,6 +92,10 @@ function cmdCd(args: string[], state: TerminalState): CommandResult[] {
   } else if (target === '~' || target === '/') {
     newCwd = []
   } else {
+    if (target.endsWith('/')) {
+      // if target is a directory and ends with '/', remove the slash to allow navigation
+      target = target.slice(0, -1)
+    }
     newCwd = [...state.cwd, target]
   }
 
@@ -172,7 +196,7 @@ export function execute(input: string, state: TerminalState): CommandResult[] {
 
   switch (cmd.toLowerCase()) {
     case 'help':    return cmdHelp()
-    case 'ls':      return cmdLs(state)
+    case 'ls':      return cmdLs(args, state)
     case 'cd':      return cmdCd(args, state)
     case 'cat':     return cmdCat(args, state)
     case 'display': return cmdDisplay(args, state)
@@ -184,4 +208,41 @@ export function execute(input: string, state: TerminalState): CommandResult[] {
     default:
       return err(`${cmd}: command not found — type 'help' for a list of commands`)
   }
+}
+
+/**
+ * Get completion suggestions for the current input.
+ * Returns an array of possible completions.
+ */
+export function getCompletions(input: string, cwd: string[]): string[] {
+  const trimmed = input.trimStart()
+  const parts = trimmed.split(/\s+/)
+
+  // If we're completing the first word (command)
+  if (parts.length <= 1) {
+    const prefix = parts[0]?.toLowerCase() ?? ''
+    return COMMANDS.filter(cmd => cmd.startsWith(prefix))
+  }
+
+  // Otherwise, complete file/directory names
+  const cmd = parts[0].toLowerCase()
+  const lastPart = parts[parts.length - 1] ?? ''
+
+  // Get the current directory contents
+  const node = resolvePath(cwd)
+  if (!node || node.type !== 'dir') return []
+
+  const entries = Object.entries(node.children)
+
+  // Filter based on the partial input
+  const matches = entries
+    .filter(([name]) => name.toLowerCase().startsWith(lastPart.toLowerCase()))
+    .map(([name, child]) => child.type === 'dir' ? name + '/' : name)
+
+  // For 'cd', only show directories
+  if (cmd === 'cd') {
+    return matches.filter(name => name.endsWith('/'))
+  }
+
+  return matches
 }

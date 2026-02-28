@@ -5,7 +5,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react'
-import { execute } from '../lib/commands'
+import { execute, getCompletions } from '../lib/commands'
 import type { OutputItem } from '../lib/types'
 import { OutputLine } from './OutputLine'
 import { TitleBar } from './TitleBar'
@@ -40,6 +40,8 @@ export function Terminal() {
   const [inputValue, setInputValue] = useState('')
   const [history, setHistory] = useState<string[]>([])
   const [histIndex, setHistIndex] = useState(-1)
+  const [completions, setCompletions] = useState<string[]>([])
+  const [completionIndex, setCompletionIndex] = useState(-1)
 
   const outputRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -92,6 +94,86 @@ export function Terminal() {
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Tab') {
+        e.preventDefault()
+
+        const matches = getCompletions(inputValue, cwd)
+
+        if (matches.length === 0) {
+          // No completions available
+          setCompletions([])
+          setCompletionIndex(-1)
+          return
+        }
+
+        if (matches.length === 1) {
+          // Single match - auto-complete
+          const parts = inputValue.trimStart().split(/\s+/)
+          if (parts.length <= 1) {
+            // Completing command
+            setInputValue(matches[0] + ' ')
+          } else {
+            // Completing file/directory
+            parts[parts.length - 1] = matches[0]
+            setInputValue(parts.join(' ') + (matches[0].endsWith('/') ? '' : ' '))
+          }
+          setCompletions([])
+          setCompletionIndex(-1)
+        } else {
+          // Multiple matches - show them and select first
+          if (completions.length > 0 && completions.join() === matches.join()) {
+            // Already showing same completions, cycle through
+            const nextIndex = (completionIndex + 1) % matches.length
+            setCompletionIndex(nextIndex)
+          } else {
+            // Show completions and select first
+            setCompletions(matches)
+            setCompletionIndex(0)
+          }
+        }
+        return
+      }
+
+      // Arrow key navigation for completions
+      if (completions.length > 0) {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault()
+          setCompletionIndex((prev) => (prev + 1) % completions.length)
+          return
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault()
+          setCompletionIndex((prev) => (prev - 1 + completions.length) % completions.length)
+          return
+        }
+        if (e.key === 'Enter' && completionIndex >= 0) {
+          e.preventDefault()
+          const selected = completions[completionIndex]
+          const parts = inputValue.trimStart().split(/\s+/)
+          if (parts.length <= 1) {
+            setInputValue(selected + ' ')
+          } else {
+            parts[parts.length - 1] = selected
+            setInputValue(parts.join(' ') + (selected.endsWith('/') ? '' : ' '))
+          }
+          setCompletions([])
+          setCompletionIndex(-1)
+          return
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          setCompletions([])
+          setCompletionIndex(-1)
+          return
+        }
+      }
+
+      // Clear completions on any other key
+      if (completions.length > 0 && e.key !== 'Shift') {
+        setCompletions([])
+        setCompletionIndex(-1)
+      }
+
       if (e.key === 'Enter') {
         const input = inputValue
         setInputValue('')
@@ -120,7 +202,7 @@ export function Terminal() {
         }
       }
     },
-    [inputValue, histIndex, history, runCommand],
+    [inputValue, histIndex, history, runCommand, cwd, completions, completionIndex],
   )
 
   const path = promptPath(cwd)
@@ -134,6 +216,31 @@ export function Terminal() {
           <OutputLine key={item.id} item={item} />
         ))}
       </div>
+
+      {completions.length > 0 && (
+        <div id="completions-row">
+          {completions.map((completion, index) => (
+            <span
+              key={completion}
+              className={`completion-item${index === completionIndex ? ' selected' : ''}`}
+              onClick={() => {
+                const parts = inputValue.trimStart().split(/\s+/)
+                if (parts.length <= 1) {
+                  setInputValue(completion + ' ')
+                } else {
+                  parts[parts.length - 1] = completion
+                  setInputValue(parts.join(' ') + (completion.endsWith('/') ? '' : ' '))
+                }
+                setCompletions([])
+                setCompletionIndex(-1)
+                inputRef.current?.focus()
+              }}
+            >
+              {completion}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div id="prompt-row">
         <div id="prompt-label" aria-hidden="true">
