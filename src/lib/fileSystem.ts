@@ -7,6 +7,7 @@
 import type { DirNode, FsNode } from './types'
 import aboutContent from '../content/about.md?raw'
 import resumeContent from '../content/resume.md?raw'
+import templateContent from '../content/template.md?raw'
 
 export const FILE_SYSTEM: DirNode = {
   type: 'dir',
@@ -36,6 +37,11 @@ Navigation tips:
       type: 'file',
       markdown: true,
       content: resumeContent,
+    },
+    'template.md': {
+      type: 'file',
+      markdown: true,
+      content: templateContent,
     },
   },
 }
